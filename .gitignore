@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/
+.pytest_cache/
+.idea/
+.vscode/
+node_modules/
+*.log
+*.db
+*.sqlite
+*.bak
+*.xlsx
+*.csv

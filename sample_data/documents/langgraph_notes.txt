@@ -1,0 +1,9 @@
+LangGraph Notes
+
+LangGraph is a library for building stateful agent workflows. A workflow is a graph made of nodes and edges. Each node is a function that reads the shared state and returns updates to it. Edges decide which node runs next, and conditional edges choose the next node by looking at the state.
+
+A checkpointer saves the state of a run after every step, using a thread identifier. Because of checkpoints, a run can be paused and resumed later, even after a server restart when a persistent checkpointer such as SQLite is used.
+
+Human in the loop is done with an interrupt. When a node calls interrupt, the graph stops and waits. The application can then show a draft to a person and resume the graph with their decision. Code placed before the interrupt call runs again on resume, so side effects must not be placed before it.
+
+A supervisor pattern uses one routing node that decides which specialist node should handle the request. Specialist nodes do the work and return control to the router.

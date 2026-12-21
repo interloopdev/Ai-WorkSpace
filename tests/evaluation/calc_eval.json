@@ -1,0 +1,10 @@
+[
+ {"op": "percentage", "args": {"part": 175, "whole": 250}, "expected": 70.0},
+ {"op": "percentage", "args": {"part": 1, "whole": 3}, "expected": 33.333333},
+ {"op": "percent_change", "args": {"old": 200, "new": 250}, "expected": 25.0},
+ {"op": "add", "args": {"values": [0.1, 0.2]}, "expected": 0.3},
+ {"op": "average", "args": {"values": [4, 8, 15]}, "expected": 9.0},
+ {"op": "total", "args": {"values": [1200.50, 799.50]}, "expected": 2000.0},
+ {"op": "expression", "args": {"expression": "(12 + 8) * 3 / 4"}, "expected": 15.0},
+ {"op": "multiply", "args": {"a": 19.99, "b": 3}, "expected": 59.97}
+]

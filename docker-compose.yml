@@ -1,0 +1,19 @@
+services:
+  backend:
+    build: .
+    env_file: .env
+    environment:
+      LOCAL_BASE_URL: http://host.docker.internal:1234/v1   # LM Studio runs on your PC, not in Docker
+      DATA_DIR: /data
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["8000:8000"]
+    volumes: ["nexus-data:/data", "./sample_data:/app/sample_data:ro"]
+  frontend:
+    build: .
+    command: streamlit run frontend/streamlit_app.py --server.port 8501 --server.address 0.0.0.0
+    environment:
+      API_URL: http://backend:8000/api
+    ports: ["8501:8501"]
+    depends_on: [backend]
+volumes:
+  nexus-data:

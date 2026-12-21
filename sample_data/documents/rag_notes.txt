@@ -1,0 +1,9 @@
+Retrieval Augmented Generation Notes
+
+RAG gives a language model facts it does not know by retrieving relevant text first. Documents are split into chunks of about one hundred and eighty words with a small overlap so that sentences are not cut in half. Each chunk is converted into an embedding vector by an embedding model.
+
+The vectors are stored in ChromaDB. At question time the question is embedded and ChromaDB returns the chunks with the highest cosine similarity. Metadata such as filename and page number is stored with every chunk so that answers can show citations.
+
+Retrieval quality is measured with Recall at K: the share of questions where the correct source appears among the top K results. A good answer must admit when the retrieved chunks do not contain the answer instead of guessing.
+
+Chunk size matters. Chunks that are too small lose context, and chunks that are too large dilute the meaning and waste prompt space.

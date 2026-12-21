@@ -1,0 +1,16 @@
+[
+ {"q": "What does the uploaded PDF say about refunds?", "plan": ["knowledge"]},
+ {"q": "According to the document, who approves travel?", "plan": ["knowledge"]},
+ {"q": "Summarize the file I uploaded and cite pages", "plan": ["knowledge"]},
+ {"q": "Research the latest developments in Python AI agents", "plan": ["research"]},
+ {"q": "Do a web search on the state of the art in RAG", "plan": ["research"]},
+ {"q": "Research current LLM trends and email the report to me", "plan": ["research", "action"]},
+ {"q": "Review the code in sample_data/buggy_repo", "plan": ["developer"]},
+ {"q": "Find bugs in this repository and write unit tests", "plan": ["developer"]},
+ {"q": "Calculate the percentage of completed tasks out of 250 when 175 are complete", "plan": ["data"]},
+ {"q": "How many tasks are overdue?", "plan": ["data"]},
+ {"q": "What is the average of 4, 8 and 15? calculate it", "plan": ["data"]},
+ {"q": "Draft an email to bob@example.com about Friday's meeting", "plan": ["action"]},
+ {"q": "Create a task to renew the domain", "plan": ["action"]},
+ {"q": "Remind me to call the bank", "plan": ["action"]}
+]

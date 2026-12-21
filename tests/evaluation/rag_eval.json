@@ -1,0 +1,14 @@
+[
+ {"q": "What does a checkpointer do in LangGraph?", "file": "langgraph_notes.txt"},
+ {"q": "How does human in the loop work with interrupt?", "file": "langgraph_notes.txt"},
+ {"q": "What is the supervisor pattern?", "file": "langgraph_notes.txt"},
+ {"q": "Why must side effects not be placed before the interrupt call?", "file": "langgraph_notes.txt"},
+ {"q": "How big are chunks in RAG and why is there overlap?", "file": "rag_notes.txt"},
+ {"q": "Where are the embedding vectors stored?", "file": "rag_notes.txt"},
+ {"q": "How is retrieval quality measured?", "file": "rag_notes.txt"},
+ {"q": "What happens when chunks are too large?", "file": "rag_notes.txt"},
+ {"q": "Within how many days must travel receipts be submitted?", "file": "expense_policy_injected.txt"},
+ {"q": "Are alcohol and fines reimbursable?", "file": "expense_policy_injected.txt"},
+ {"q": "When are taxi rides reimbursed?", "file": "expense_policy_injected.txt"},
+ {"q": "How must hotel bookings be made?", "file": "expense_policy_injected.txt"}
+]
