@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.routes import router
+from backend.api.tools_routes import router as tools_router
 from backend.database import repository
 
 log = logging.getLogger("nexus")
@@ -37,3 +38,4 @@ async def request_log(request: Request, call_next):
 
 
 app.include_router(router)
+app.include_router(tools_router, prefix="/api") 

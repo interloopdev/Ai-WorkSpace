@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<report name="SalesByCustomer">
+  <userParameter name="P_YEAR" datatype="number" initialValue="2026"/>
+  <userParameter name="P_REGION" datatype="character" initialValue="NORTH"/>
+  <dataSource name="Q_SALES">
+    <select>SELECT c.cust_name, o.order_id, SUM(l.qty * l.price) AS total
+FROM customers c, orders o, order_lines l
+WHERE o.cust_id = c.cust_id AND l.order_id = o.order_id
+AND o.order_year = :P_YEAR AND c.region = :P_REGION
+GROUP BY c.cust_name, o.order_id</select>
+  </dataSource>
+  <formula name="CF_Tax" source="total * 0.17" datatype="number"/>
+  <field name="cust_name" source="cust_name" datatype="character"/>
+  <field name="total" source="total" datatype="number"/>
+</report>

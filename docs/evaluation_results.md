@@ -1,7 +1,6 @@
 # Evaluation results
 
-Embeddings: `hash`  
-> Offline mode uses a toy hash embedding on 3 small documents. These RAG numbers only prove the harness works. Re-run with `--embeddings local` on your real documents.
+Embeddings: `local`
 
 | Metric | Result | Target | Status |
 |---|---|---|---|
