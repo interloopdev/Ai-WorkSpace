@@ -156,8 +156,47 @@ def list_traces(thread_id: str | None = None, limit: int = 200) -> list[dict]:
     return _run("SELECT * FROM traces ORDER BY id DESC LIMIT ?", (limit,), "all")
 
 
+def _title_from(text: str) -> str:
+    t = " ".join((text or "").split())
+    return (t[:45].rstrip() + "…") if len(t) > 45 else (t or "New chat")
+
+
 def add_message(thread_id: str, role: str, content: str) -> None:
-    _run("INSERT INTO messages(thread_id,role,content,ts) VALUES (?,?,?,?)", (thread_id, role, content, now()))
+    ts = now()
+    _run("INSERT INTO messages(thread_id,role,content,ts) VALUES (?,?,?,?)", (thread_id, role, content, ts))
+    # first user message becomes the chat title (like ChatGPT); later messages only bump updated_at
+    _run("INSERT OR IGNORE INTO threads(thread_id,title,created_at,updated_at) VALUES (?,?,?,?)",
+         (thread_id, _title_from(content) if role == "user" else "New chat", ts, ts))
+    _run("UPDATE threads SET updated_at=? WHERE thread_id=?", (ts, thread_id))
+
+
+def list_chats(limit: int = 100) -> list[dict]:
+    """Sidebar list, newest first. Legacy threads (no threads row) still appear."""
+    return _run("""
+        SELECT m.thread_id AS thread_id,
+               COALESCE(t.title, (SELECT content FROM messages x WHERE x.thread_id=m.thread_id AND x.role='user'
+                                  ORDER BY x.id LIMIT 1), 'New chat') AS title,
+               COALESCE(t.updated_at, MAX(m.ts)) AS updated_at,
+               COUNT(*) AS messages
+        FROM messages m LEFT JOIN threads t ON t.thread_id = m.thread_id
+        GROUP BY m.thread_id ORDER BY updated_at DESC, MAX(m.id) DESC LIMIT ?""", (limit,), "all")
+
+
+def rename_thread(thread_id: str, title: str) -> None:
+    title = _title_from(title)
+    ts = now()
+    _run("INSERT INTO threads(thread_id,title,created_at,updated_at) VALUES (?,?,?,?) "
+         "ON CONFLICT(thread_id) DO UPDATE SET title=excluded.title", (thread_id, title, ts, ts))
+
+
+def delete_thread(thread_id: str) -> None:
+    _run("DELETE FROM messages WHERE thread_id=?", (thread_id,))
+    _run("DELETE FROM threads WHERE thread_id=?", (thread_id,))
+
+
+def recent_messages(thread_id: str, limit: int = 8, max_chars: int = 1200) -> list[dict]:
+    rows = _run("SELECT role, content FROM messages WHERE thread_id=? ORDER BY id DESC LIMIT ?", (thread_id, limit), "all")
+    return [{"role": r["role"], "content": r["content"][:max_chars]} for r in reversed(rows)]
 
 
 def list_messages(thread_id: str) -> list[dict]:

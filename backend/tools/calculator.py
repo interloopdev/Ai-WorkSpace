@@ -27,6 +27,11 @@ def percentage(part, whole) -> float:
     return _out(_d(part) / whole * 100)
 
 
+def percent_of(percent, value) -> float:
+    """18% of 4250 -> 765"""
+    return _out(_d(percent) * _d(value) / 100)
+
+
 def percent_change(old, new) -> float:
     old = _d(old)
     if old == 0:
@@ -99,6 +104,7 @@ def safe_eval(expression: str) -> float:
 
 OPERATIONS = {
     "percentage": (percentage, ["part", "whole"]),
+    "percent_of": (percent_of, ["percent", "value"]),
     "percent_change": (percent_change, ["old", "new"]),
     "add": (add, ["values"]),
     "subtract": (subtract, ["a", "b"]),
@@ -126,7 +132,10 @@ def run(operation: str, args: dict) -> dict:
 
 
 def parse_simple_request(text: str) -> dict | None:
-    """Regex fallback when the model's JSON is unusable: 'X of Y' / 'X out of Y' -> percentage."""
+    """Deterministic parser for the common cases ('18% of 4,250', 'X out of Y percent', '2+2'). Runs BEFORE the LLM."""
+    m = re.search(r"(\d[\d,]*\.?\d*)\s*(?:%|percent\b)\s*of\s*\$?(\d[\d,]*\.?\d*)", text, re.I)
+    if m:
+        return {"operation": "percent_of", "args": {"percent": m.group(1).replace(",", ""), "value": m.group(2).replace(",", "")}}
     m = re.search(r"(\d[\d,]*\.?\d*)\s*(?:are|is|were)?\s*(?:complete[d]?|done|finished)?\s*(?:out of|of)\s*(\d[\d,]*\.?\d*)", text, re.I)
     if m and "percent" in text.lower():
         return {"operation": "percentage", "args": {"part": m.group(1).replace(",", ""), "whole": m.group(2).replace(",", "")}}
@@ -160,3 +169,23 @@ def unsupported_numbers(answer: str, allowed_sources: list[str]) -> list[float]:
     for s in allowed_sources:
         allowed |= _numbers(s)
     return sorted(n for n in _numbers(answer) if n not in allowed)
+
+
+def format_result(tool_out: dict) -> str:
+    """Clean wording built by CODE from the tool result (used when the model's wording is rejected or unavailable)."""
+    if "result" not in tool_out:
+        return f"Tool result: {tool_out}"
+    i = tool_out.get("inputs", {})
+    r = tool_out["result"]
+    r = int(r) if isinstance(r, float) and r.is_integer() else r
+    r = f"{r:,}"
+    op = tool_out.get("operation")
+    if op == "percent_of":
+        return f"**{i['percent']}% of {float(i['value']):,g} = {r}**"
+    if op == "percentage":
+        return f"**{float(i['part']):,g} is {r}% of {float(i['whole']):,g}**"
+    if op == "percent_change":
+        return f"**Change from {i['old']} to {i['new']}: {r}%**"
+    if op == "expression":
+        return f"**{i['expression']} = {r}**"
+    return f"**Result: {r}**"

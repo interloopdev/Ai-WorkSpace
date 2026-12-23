@@ -15,14 +15,15 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from backend.agents import action_agent, data_agent, developer_agent, knowledge_agent, research_agent, supervisor
+from backend.agents import (action_agent, chat_agent, data_agent, developer_agent, knowledge_agent, research_agent,
+                            supervisor, web_agent)
 from backend.config import settings
 from backend.database import repository
 from backend.graph.state import NexusState
 from backend.llm import provider as llm
 
 NODE_FOR = {"knowledge": "knowledge", "research": "research", "developer": "developer",
-            "data": "data", "action": "action_draft"}
+            "data": "data", "action": "action_draft", "web": "web", "chat": "chat"}
 
 
 def _traced(agent: str):
@@ -77,6 +78,16 @@ def research_node(state):
     return _append(state, research_agent.run(state["request"], state.get("provider"), state.get("thread_id")))
 
 
+@_traced("web")
+def web_node(state):
+    return _append(state, web_agent.run(state["request"], state.get("provider"), state.get("thread_id"), state.get("history")))
+
+
+@_traced("chat")
+def chat_node(state):
+    return _append(state, chat_agent.run(state["request"], state.get("provider"), state.get("thread_id"), state.get("history")))
+
+
 @_traced("developer")
 def developer_node(state):
     o = state.get("options") or {}
@@ -128,13 +139,13 @@ def build_graph(checkpointer=None):
     g.add_node("supervisor", supervisor_node)
     g.add_node("route", route_node)
     for name, fn in (("knowledge", knowledge_node), ("research", research_node), ("developer", developer_node),
-                     ("data", data_node), ("action_draft", action_draft_node), ("action_approve", action_approve_node),
+                     ("data", data_node), ("web", web_node), ("chat", chat_node), ("action_draft", action_draft_node), ("action_approve", action_approve_node),
                      ("finalize", finalize_node)):
         g.add_node(name, fn)
     g.add_edge(START, "supervisor")
     g.add_edge("supervisor", "route")
     g.add_conditional_edges("route", route, {**{v: v for v in NODE_FOR.values()}, "finalize": "finalize"})
-    for n in ("knowledge", "research", "developer", "data", "action_approve"):
+    for n in ("knowledge", "research", "developer", "data", "web", "chat", "action_approve"):
         g.add_edge(n, "route")
     g.add_edge("action_draft", "action_approve")
     g.add_edge("finalize", END)
@@ -184,20 +195,35 @@ def _snapshot(thread_id: str) -> dict:
             "sources": [s for r in v.get("results", []) for s in r.get("sources", [])]}
 
 
+def _footer(snap: dict) -> str:
+    """Sources / citations kept as text in the saved chat, so re-opened chats still show them."""
+    out = ""
+    if snap.get("sources") and "## References" not in snap.get("answer", ""):
+        out += "\n\n**Sources**\n" + "\n".join(
+            f"{s['n']}. [{s.get('title') or s['url']}]({s['url']})" for s in snap["sources"] if s.get("url") and s.get("n"))
+    if snap.get("citations"):
+        out += "\n\n**Citations**\n" + "\n".join(
+            f"[{c.get('n')}] {c.get('filename')} (page {c.get('page')})" for c in snap["citations"] if c.get("filename"))
+    return out
+
+
 def start(request: str, provider: str | None = None, thread_id: str | None = None,
           plan: list[str] | None = None, options: dict | None = None) -> dict:
     thread_id = thread_id or uuid.uuid4().hex[:12]
     provider = llm.resolve_provider(provider)
     cfg = {"configurable": {"thread_id": thread_id}}
+    history = repository.recent_messages(thread_id)          # BEFORE adding the new message
     repository.add_message(thread_id, "user", request)
-    init = {"request": request, "provider": provider, "thread_id": thread_id, "options": options or {}}
-    if plan:
-        init["plan"] = plan
+    # Reset per-message state: the checkpoint remembers the previous message of this chat, and a stale
+    # plan/results would make the 2nd question run the 1st question's plan.
+    init = {"request": request, "provider": provider, "thread_id": thread_id, "options": options or {},
+            "history": history, "plan": plan, "step": 0, "results": [], "context": "", "answer": "",
+            "approval": None, "approval_id": None, "action_status": ""}
     get_graph().invoke(init, cfg)
     snap = _snapshot(thread_id)
     shown = snap["answer"] if snap["status"] == "done" else (
         "⏸️ Waiting for your approval. Review the draft in the Approvals tab.\n\n" + _approval_preview(snap["approval"]))
-    repository.add_message(thread_id, "assistant", shown)
+    repository.add_message(thread_id, "assistant", shown + _footer(snap))
     snap["answer"] = shown
     return snap
 
@@ -218,5 +244,5 @@ def resume(thread_id: str) -> dict:
         raise LookupError("No paused workflow for this thread (it may have finished or the server state was lost).")
     get_graph().invoke(Command(resume="check-db"), cfg)
     snap = _snapshot(thread_id)
-    repository.add_message(thread_id, "assistant", snap["answer"])
+    repository.add_message(thread_id, "assistant", snap["answer"] + _footer(snap))
     return snap

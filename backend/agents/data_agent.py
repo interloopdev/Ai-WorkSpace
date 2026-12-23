@@ -8,8 +8,8 @@ from backend.tools import calculator, sql_tool
 
 CHOOSE_SYSTEM = (
     "Choose ONE tool for the user's request and reply with JSON only.\n"
-    '1) Calculator: {"tool":"calculator","operation":"<percentage|percent_change|add|subtract|multiply|divide|average|total|expression>",'
-    '"args":{...}} with args: percentage{part,whole} percent_change{old,new} add{values[]} subtract{a,b} multiply{a,b} '
+    '1) Calculator: {"tool":"calculator","operation":"<percent_of|percentage|percent_change|add|subtract|multiply|divide|average|total|expression>",'
+    '"args":{...}} with args: percent_of{percent,value} (X% of Y), percentage{part,whole} (what % is part of whole) percent_change{old,new} add{values[]} subtract{a,b} multiply{a,b} '
     "divide{a,b} average{values[]} total{values[]} expression{expression}.\n"
     f'2) SQL (read-only, SQLite): {{"tool":"sql","query":"SELECT ..."}} on: {sql_tool.SCHEMA_HINT}.\n'
     "NEVER compute the answer yourself."
@@ -27,13 +27,15 @@ def _task_status_summary() -> dict:
 
 
 def _choose(request: str, provider: str | None) -> dict:
+    simple = calculator.parse_simple_request(request)  # deterministic first: no model needed for easy maths
+    if simple and simple["operation"] in ("percent_of", "percentage", "expression"):
+        return {"tool": "calculator", **simple}
     try:
         choice = llm.chat_json([{"role": "system", "content": CHOOSE_SYSTEM}, {"role": "user", "content": request}], provider)
         if isinstance(choice, dict) and choice.get("tool") in ("calculator", "sql"):
             return choice
     except Exception:
         pass
-    simple = calculator.parse_simple_request(request)  # deterministic fallback
     if simple:
         return {"tool": "calculator", **simple}
     return {"tool": "task_summary"}
@@ -53,12 +55,14 @@ def run(request: str, provider: str | None = None, thread_id: str | None = None)
         return {"agent": "data", "answer": f"The tool refused this request: {exc}", "tool_output": None}
 
     tool_json = json.dumps(tool_out, default=str)
+    if choice["tool"] == "calculator":  # one number: no need for the model, code writes the answer
+        return {"agent": "data", "answer": calculator.format_result(tool_out), "tool_output": tool_out}
     try:
         text = llm.chat([{"role": "system", "content": EXPLAIN_SYSTEM},
                          {"role": "user", "content": f"Question: {request}\nTool result: {tool_json}"}], provider, max_tokens=300)
         bad = calculator.unsupported_numbers(text, [tool_json, request])
         if bad:  # the model invented/computed a number -> reject its wording, show raw tool result
-            text = f"(Model wording rejected: it used numbers not in the tool result: {bad}.)\nTool result: {tool_json}"
+            text = f"Model wording rejected (it used numbers not in the tool result: {bad}). Tool result: {tool_json}"
     except Exception:
         text = f"Tool result: {tool_json}"
     return {"agent": "data", "answer": text.strip(), "tool_output": tool_out}

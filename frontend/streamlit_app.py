@@ -1,6 +1,8 @@
 """AI WorkSpace UI (violet + amber theme). Run: streamlit run frontend/streamlit_app.py"""
+import html
 import io
 import os
+from datetime import datetime
 
 import pandas as pd
 import requests
@@ -17,11 +19,40 @@ header[data-testid="stHeader"] { background: transparent; }
 [data-testid="stSidebar"] { background: linear-gradient(180deg,#1E1B4B 0%,#3B0764 55%,#581C87 100%); border-right: 0; }
 [data-testid="stSidebar"] * { color: #EDE9FE; }
 [data-testid="stSidebar"] hr { border-color: rgba(255,255,255,.12); }
-.brand { text-align:center; padding: 18px 0 6px; }
-.brand .logo { width:68px;height:68px;margin:0 auto 10px;border-radius:20px;display:flex;align-items:center;justify-content:center;
-  font-size:34px;background:linear-gradient(135deg,#F59E0B,#EC4899);box-shadow:0 10px 30px rgba(245,158,11,.35); }
-.brand h1 { font-size:22px; letter-spacing:.18em; margin:0; color:#fff !important; font-weight:800; }
-.brand p { font-size:11px; letter-spacing:.2em; color:#C4B5FD !important; margin:4px 0 0; }
+.brand { display:flex; align-items:center; gap:12px; padding: 6px 2px 4px; }
+.brand .logo { width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex:none;
+  font-size:21px;background:linear-gradient(135deg,#F59E0B,#EC4899);box-shadow:0 8px 20px rgba(245,158,11,.35); }
+.brand h1 { font-size:16px; letter-spacing:.16em; margin:0; color:#fff !important; font-weight:800; line-height:1.1; }
+.brand p { font-size:9px; letter-spacing:.2em; color:#C4B5FD !important; margin:3px 0 0; }
+/* ---- top navigation bar ---- */
+.st-key-topbar { position:sticky; top:2.9rem; z-index:60; background:rgba(250,249,255,.94); backdrop-filter:blur(8px);
+  padding:6px 0 10px; margin-bottom:10px; border-bottom:1px solid var(--line); }
+.st-key-topbar [role="radiogroup"] { gap:8px; flex-wrap:wrap; }
+.st-key-topbar [role="radiogroup"] label { background:#fff; border:1px solid var(--line); border-radius:99px; padding:7px 16px; transition:all .15s; }
+.st-key-topbar [role="radiogroup"] label:hover { border-color:var(--violet2); }
+.st-key-topbar [role="radiogroup"] label * { color:#4B5563 !important; font-weight:600; }
+.st-key-topbar [role="radiogroup"] label:has(input:checked) { background:linear-gradient(90deg,#7C3AED,#DB2777); border-color:transparent; box-shadow:0 6px 16px rgba(124,58,237,.3); }
+.st-key-topbar [role="radiogroup"] label:has(input:checked) * { color:#fff !important; font-weight:700; }
+.st-key-topbar [data-testid="stRadioOption"] > div > div:first-child { display:none; }
+/* ---- sidebar: new chat, search, history ---- */
+.st-key-newchat button { width:100%; background:linear-gradient(90deg,#F59E0B,#F97316) !important; border:0 !important; border-radius:12px; padding:9px 0; }
+.st-key-newchat button * { color:#1E1B4B !important; font-weight:800; }
+[data-testid="stSidebar"] input { background:rgba(255,255,255,.08) !important; color:#fff !important; border-radius:10px; }
+[data-testid="stSidebar"] input::placeholder { color:#A78BFA !important; }
+.grp { font-size:10px; letter-spacing:.18em; color:#A78BFA !important; font-weight:700; margin:10px 0 2px 4px; }
+.st-key-chatlist [data-testid="stHorizontalBlock"] { gap:2px; align-items:center; }
+[data-testid="stSidebar"] .st-key-chatlist .stButton>button { width:100%; justify-content:flex-start; text-align:left; background:transparent;
+  border:0; border-radius:10px; color:#EDE9FE; font-weight:500; padding:6px 10px; min-height:0; }
+[data-testid="stSidebar"] .st-key-chatlist .stButton>button p { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; width:100%; }
+[data-testid="stSidebar"] .st-key-chatlist .stButton>button:hover { background:rgba(255,255,255,.12); color:#fff; }
+[data-testid="stSidebar"] .st-key-chatlist .stButton>button[kind="primary"] { background:rgba(255,255,255,.18); color:#fff; font-weight:700; box-shadow:inset 3px 0 0 #F59E0B; }
+[data-testid="stSidebar"] [data-testid="stPopover"] button { background:transparent; border:0; color:#C4B5FD; padding:4px 6px; min-height:0; }
+[data-testid="stSidebar"] [data-testid="stPopover"] button:hover { background:rgba(255,255,255,.12); color:#fff; }
+[data-testid="stSidebar"] [data-testid="stPopover"] svg, [data-testid="stSidebar"] [data-testid="stPopover"] [data-testid="stIconMaterial"] { display:none; }
+.st-key-chatlist [data-testid="stVerticalBlock"] { gap:.15rem; }
+[data-testid="stSidebar"] [data-baseweb="input"], [data-testid="stSidebar"] [data-baseweb="base-input"] { background:rgba(255,255,255,.1) !important; border-radius:10px; }
+.block-container { padding-top:3rem !important; }
+.chattitle { font-weight:700; color:var(--ink); font-size:17px; padding:2px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .navlabel { font-size:11px; letter-spacing:.2em; color:#A78BFA !important; font-weight:700; margin:18px 0 6px; }
 [data-testid="stSidebar"] [role="radiogroup"] { gap:6px; }
 [data-testid="stSidebar"] [role="radiogroup"] label { background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08);
@@ -90,29 +121,89 @@ def tip(title, text):
     st.markdown(f'<div class="tooltip"><b>{title}</b><span>{text}</span></div>', unsafe_allow_html=True)
 
 
-# ------------------------------------------------ sidebar
+# ------------------------------------------------ navigation + sidebar (chat history)
 PAGE_KEYS = ["assistant", "documents", "research", "code", "tools", "approvals", "traces"]
-PAGES = ["💬  Assistant", "📄  Documents", "🔎  Research", "🛠️  Code Review", "🧰  File Tools", "✅  Approvals", "📈  Traces"]
+PAGE_LABELS = {"assistant": "💬 Assistant", "documents": "📄 Documents", "research": "🔎 Research", "code": "🛠️ Code Review",
+               "tools": "🧰 File Tools", "approvals": "✅ Approvals", "traces": "📈 Traces"}
 _start = st.query_params.get("page", "assistant")  # deep link: ?page=tools
-_start_idx = PAGE_KEYS.index(_start) if _start in PAGE_KEYS else 0
+st.session_state.setdefault("page", _start if _start in PAGE_KEYS else "assistant")
+st.session_state.setdefault("history", [])
+st.session_state.setdefault("thread", None)
+st.session_state.setdefault("last", None)
+
+
+def _reset_chat():
+    st.session_state.update(history=[], thread=None, last=None, page="assistant")
+
+
+def _open_chat(tid: str):
+    d = api("GET", f"/chats/{tid}")
+    if d:
+        st.session_state.update(history=[{"role": m["role"], "content": m["content"]} for m in d["messages"]],
+                                thread=tid, last=None, page="assistant")
+
+
+def _rename(tid: str):
+    title = (st.session_state.get(f"rn_{tid}") or "").strip()
+    if title:
+        api("PATCH", f"/chats/{tid}", json={"title": title})
+
+
+def _delete(tid: str):
+    if api("DELETE", f"/chats/{tid}") is not None and st.session_state.thread == tid:
+        _reset_chat()
+
+
+def _group(ts: str) -> str:
+    try:
+        days = (datetime.now().astimezone().date() - datetime.fromisoformat(ts).astimezone().date()).days
+    except ValueError:
+        return "Older"
+    return "Today" if days <= 0 else "Yesterday" if days == 1 else "Previous 7 days" if days <= 7 else "Older"
+
+
+CHATS = api("GET", "/chats") or []
+TITLES = {c["thread_id"]: c["title"] for c in CHATS}
+
 with st.sidebar:
-    st.markdown('<div class="brand"><div class="logo">✨</div><h1>AI WORKSPACE</h1><p>YOUR PRIVATE AI HUB</p></div><hr>', unsafe_allow_html=True)
-    st.markdown('<div class="navlabel">NAVIGATION</div>', unsafe_allow_html=True)
-    page = st.radio("Navigation", PAGES, index=_start_idx, label_visibility="collapsed", key="page")
+    st.markdown('<div class="brand"><div class="logo">✨</div><div><h1>AI WORKSPACE</h1><p>YOUR PRIVATE AI HUB</p></div></div>', unsafe_allow_html=True)
+    st.button("＋  New chat", key="newchat", on_click=_reset_chat, use_container_width=True)
+    q = st.text_input("Search chats", placeholder="🔍  Search chats", label_visibility="collapsed", key="chatq").strip().lower()
+    shown = [c for c in CHATS if q in c["title"].lower()]
+    with st.container(height=330, border=False, key="chatlist"):
+        if not shown:
+            st.caption("No chats yet. Ask something!" if not CHATS else "No chat matches your search.")
+        last_group = None
+        for c in shown:
+            g = _group(c["updated_at"])
+            if g != last_group:
+                st.markdown(f'<div class="grp">{g.upper()}</div>', unsafe_allow_html=True)
+                last_group = g
+            tid = c["thread_id"]
+            c1, c2 = st.columns([6, 1.4])
+            c1.button(c["title"], key=f"open_{tid}", on_click=_open_chat, args=(tid,), use_container_width=True,
+                      type="primary" if tid == st.session_state.thread else "secondary")
+            with c2.popover("⋯", use_container_width=True):
+                st.text_input("Rename chat", value=c["title"], key=f"rn_{tid}", max_chars=120)
+                st.button("Save name", key=f"sv_{tid}", on_click=_rename, args=(tid,), use_container_width=True)
+                st.button("🗑️ Delete chat", key=f"dl_{tid}", on_click=_delete, args=(tid,), use_container_width=True)
+    st.markdown("<hr>", unsafe_allow_html=True)
     provider = st.radio("Model provider", ["local", "openai"], horizontal=True, help="local = Ollama / LM Studio, openai = cloud")
     stt = api("GET", "/tools/status") or {}
     online = stt.get("local_online")
     st.markdown(
         f'<div class="status"><span class="pill {"on" if online else "off"}">● Ollama {"online" if online else "offline"}</span>'
-        f'<div class="navlabel">ACTIVE MODELS</div>'
         f'<div class="mrow"><span>Chat</span><b>{stt.get("chat_model", "-")}</b></div>'
         f'<div class="mrow"><span>Vision</span><b>{stt.get("vision_model", "-")}</b></div></div>', unsafe_allow_html=True)
-    pending = api("GET", "/approvals", params={"status": "pending"}) or []
-    st.metric("Pending approvals", len(pending))
+
+pending = api("GET", "/approvals", params={"status": "pending"}) or []
+if pending:
+    PAGE_LABELS["approvals"] = f"✅ Approvals ({len(pending)})"
+with st.container(key="topbar"):
+    page = st.radio("Navigation", PAGE_KEYS, format_func=PAGE_LABELS.get, horizontal=True, label_visibility="collapsed", key="page")
 
 
-def show_result(res: dict):
-    st.markdown(res.get("answer", ""))
+def show_extras(res: dict):
     if res.get("plan"):
         st.caption("Plan: " + " → ".join(res["plan"]))
     if res.get("citations"):
@@ -122,31 +213,60 @@ def show_result(res: dict):
                 st.markdown(f"**[{c['n']}] {c['filename']} · page {c['page']}** · score {c['score']}{warn}")
                 st.caption(c["snippet"])
     if res.get("sources"):
-        with st.expander("Sources"):
-            for s in res["sources"]:
-                st.markdown(f"[{s['n']}] [{s.get('title') or s['url']}]({s['url']})")
+        with st.expander(f"🌐 Sources ({len(res['sources'])})"):
+            for src in res["sources"]:
+                warn = " ⚠️ page had suspicious instructions (removed)" if src.get("flagged") else ""
+                st.markdown(f"[{src['n']}] [{src.get('title') or src['url']}]({src['url']}){warn}")
+
+
+def show_result(res: dict):
+    st.markdown(res.get("answer", ""))
+    show_extras(res)
 
 
 # ------------------------------------------------ pages
+EXAMPLES = ["What is the weather in Lahore right now?", "What does my uploaded document say about refunds?",
+            "Calculate 18% of 4,250", "Explain what a LangGraph checkpointer is"]
+
+
 def page_assistant():
-    hero("ASSISTANT", "Ask anything", "Chat with your documents, request research, a code review, a calculation or a drafted email. Every action waits for your approval.")
-    st.session_state.setdefault("history", [])
-    st.session_state.setdefault("thread", None)
-    for m in st.session_state.history:
+    ss = st.session_state
+    left, right = st.columns([3.2, 1.3], vertical_alignment="center")
+    with right:
+        web_on = st.toggle("🌐 Web search", key="web_on", help="ON: every message is answered from live web results with source links. "
+                           "OFF: questions about current info (news, weather, prices) still go to web search automatically.")
+    with left:
+        if ss.history:
+            st.markdown(f'<div class="chattitle">{html.escape(TITLES.get(ss.thread) or ss.history[0]["content"][:45])}</div>', unsafe_allow_html=True)
+        else:
+            st.caption("New chat")
+    if not ss.history:
+        hero("ASSISTANT", "How can I help?", "Chat, ask about your documents, search the web, request research, a code review, a calculation or a drafted email. "
+             "Every action waits for your approval.")
+        cols = st.columns(len(EXAMPLES))
+        for col, ex in zip(cols, EXAMPLES):
+            col.button(ex, key=f"ex_{ex}", use_container_width=True, on_click=lambda t=ex: ss.update(queued=t))
+    for m in ss.history:
         with st.chat_message(m["role"]):
             st.markdown(m["content"])
-    if prompt := st.chat_input("Ask about your documents, request research, a calculation or an email…"):
-        st.session_state.history.append({"role": "user", "content": prompt})
+    if ss.last and ss.last.get("thread_id") == ss.thread and ss.history and ss.history[-1]["role"] == "assistant":
+        show_extras(ss.last)
+        if ss.last.get("status") == "awaiting_approval":
+            st.warning("Waiting for approval — open the ✅ Approvals page.")
+
+    prompt = st.chat_input("Message AI WorkSpace…") or ss.pop("queued", None)
+    if prompt:
+        ss.history.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.markdown(prompt)
-        with st.chat_message("assistant"), st.spinner("Agents working…"):
-            res = api("POST", "/chat", json={"message": prompt, "provider": provider, "thread_id": st.session_state.thread})
-            if res:
-                st.session_state.thread = res["thread_id"]
-                show_result(res)
-                st.session_state.history.append({"role": "assistant", "content": res["answer"]})
-                if res["status"] == "awaiting_approval":
-                    st.warning("Waiting for approval — open the ✅ Approvals page.")
+        with st.chat_message("assistant"), st.spinner("Searching the web…" if web_on else "Agents working…"):
+            res = api("POST", "/chats/send", json={"message": prompt, "provider": provider,
+                                                    "thread_id": ss.thread, "web_search": web_on})
+        if res:
+            ss.thread, ss.last = res["thread_id"], res
+            ss.history.append({"role": "assistant", "content": res["answer"]})
+            st.rerun()  # refresh so the new chat shows up in the sidebar
+        ss.history.pop()  # request failed: the error stays on screen, history stays consistent with the server
 
 
 def page_documents():
@@ -387,4 +507,4 @@ def page_filetools():
 
 
 {"assistant": page_assistant, "documents": page_documents, "research": page_research, "code": page_code,
- "tools": page_filetools, "approvals": page_approvals, "traces": page_traces}[PAGE_KEYS[PAGES.index(page)]]()
+ "tools": page_filetools, "approvals": page_approvals, "traces": page_traces}[page]()

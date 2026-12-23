@@ -9,13 +9,14 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from backend.api.chats_routes import router as chats_router
 from backend.config import settings
 from backend.database import repository
 from backend.filetools import excel_writer, image_tools, ppt_maker, report_parser, vision, word_excel
 from backend.llm.provider import LLMUnavailable
 from backend.security.permissions import ToolError
 
-router = APIRouter(prefix="/tools")
+_tools = APIRouter(prefix="/tools")
 MAX_MB = 25
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
@@ -52,7 +53,7 @@ def _run(tool: str, fn, *a, **kw):
     return out
 
 
-@router.get("/status")
+@_tools.get("/status")
 def status():
     online = False
     try:
@@ -63,26 +64,26 @@ def status():
             "openai_configured": bool(settings.openai_api_key), "default_provider": settings.default_provider}
 
 
-@router.get("/ppt-themes")
+@_tools.get("/ppt-themes")
 def themes():
     return [{"name": k, "dark": v["dark1"], "mid": v["dark2"], "accent": v["accent"]} for k, v in ppt_maker.THEMES.items()]
 
 
-@router.post("/word-to-excel")
+@_tools.post("/word-to-excel")
 def word_to_excel(file: UploadFile = File(...)):
     name, data = _read(file, {".docx"})
     tables = _run("word_to_excel", word_excel.docx_to_tables, data)
     return _file(excel_writer.tables_to_xlsx(tables), XLSX, _safe(name, ".xlsx"))
 
 
-@router.post("/image-to-text")
+@_tools.post("/image-to-text")
 def image_to_text(file: UploadFile = File(...), mode: Literal["ocr", "describe"] = Form("ocr"),
                   provider: Literal["local", "openai"] | None = Form(None)):
     _, data = _read(file, IMAGE_EXT)
     return {"text": _run("image_to_text", image_tools.image_to_text, data, mode, provider)}
 
 
-@router.post("/image-table-to-excel")
+@_tools.post("/image-table-to-excel")
 def image_table(file: UploadFile = File(...), provider: Literal["local", "openai"] | None = Form(None)):
     _, data = _read(file, IMAGE_EXT)
     return _run("image_table", image_tools.image_to_tables, data, provider)
@@ -93,12 +94,12 @@ class TablesIn(BaseModel):
     filename: str = "tables"
 
 
-@router.post("/tables-to-excel")
+@_tools.post("/tables-to-excel")
 def tables_to_excel(body: TablesIn):
     return _file(_run("tables_to_excel", excel_writer.tables_to_xlsx, body.tables), XLSX, _safe(body.filename, ".xlsx"))
 
 
-@router.post("/report-parser")
+@_tools.post("/report-parser")
 def report_parser_endpoint(file: UploadFile = File(...), document: bool = Form(False),
                            provider: Literal["local", "openai"] | None = Form(None)):
     name, data = _read(file, {".rpt", ".xml", ".report", ".rdf", ".jsp", ".sql", ".txt", ".json", ".rptr", ".rptdesign"})
@@ -114,7 +115,7 @@ def report_parser_endpoint(file: UploadFile = File(...), document: bool = Form(F
     return parsed
 
 
-@router.post("/ppt")
+@_tools.post("/ppt")
 def ppt(topic: str = Form(""), slides: int = Form(6), theme: str = Form("Violet Night"), audience: str = Form("general audience"),
         provider: Literal["local", "openai"] | None = Form(None), file: UploadFile | None = File(None)):
     src_name = src_data = None
@@ -124,3 +125,9 @@ def ppt(topic: str = Form(""), slides: int = Form(6), theme: str = Form("Violet 
     resp = _file(deck, PPTX, _safe(outline["title"], ".pptx"))
     resp.headers["X-Slide-Titles"] = " | ".join(s["title"] for s in outline["slides"])[:900].encode("ascii", "ignore").decode()
     return resp
+
+
+# One router for main.py: /api/tools/... and /api/chats/... (so main.py needs no change)
+router = APIRouter()
+router.include_router(_tools)
+router.include_router(chats_router)

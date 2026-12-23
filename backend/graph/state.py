@@ -15,3 +15,4 @@ class NexusState(TypedDict, total=False):
     approval: dict
     action_status: str
     answer: str
+    history: list[dict]      # last few chat messages (role, content) for follow-up questions
